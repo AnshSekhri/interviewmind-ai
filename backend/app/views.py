@@ -17,7 +17,7 @@ def public_question(q: InterviewQuestion, reveal: bool = False) -> dict:
         "id": q.id, "seq": q.seq, "kind": q.kind, "parent_question_id": q.parent_question_id, "text": q.question_text,
         "topic": q.topic, "difficulty": q.difficulty, "difficulty_label": LEVEL_LABELS.get(q.difficulty, ""),
         "question_type": q.question_type, "status": q.status, "ai_mode": q.ai_mode,
-        "options": p.get("options", []), "multi": q.question_type == "multi_mcq" or len(p.get("correct_ids", [])) > 1,
+        "options": p.get("options", []) if q.question_type in ("mcq", "multi_mcq", "assertion_reason") else [], "multi": q.question_type == "multi_mcq" or len(p.get("correct_ids", [])) > 1,
         "sources": [{"document_name": s.get("document_name"), "section": s.get("section"), "page": s.get("page"),
                      "location": s.get("location")} for s in (q.source_references or [])],
         "asked_at_elapsed": q.asked_at_elapsed,

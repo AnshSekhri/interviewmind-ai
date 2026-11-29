@@ -2,7 +2,7 @@
 
 An adaptive, knowledge-grounded mock technical interview platform. A candidate configures an interview (role, level, duration, format, topics, knowledge sources), and an AI interviewer asks one question at a time, listens (voice or text), evaluates each answer against a rubric, asks follow-ups that build on what was actually said, adapts difficulty by a transparent policy, keeps time, and produces an exportable report.
 
-> **Honesty note.** With no `GEMINI_API_KEY` the app runs in **Mock AI mode**: questions come from a curated bank (or are extracted from your documents with templates) and answers are scored by a deterministic rule-based rubric. Every screen and report states which mode produced it. Live-model code paths (Gemini) are implemented but were **not exercised against the real API** in development because no key was available; see [Known limitations](#17-known-limitations).
+> **Honesty note.** With no `GEMINI_API_KEY` the app runs in **Mock AI mode**: questions come from a curated bank (or are extracted from your documents with templates) and answers are scored by a deterministic rule-based rubric. Every screen and report states which mode produced it. The Gemini paths were verified against the real API on the live deployment (question generation, evaluation, follow-ups, report narrative, embeddings; ~2.5 s per answer with `gemini-3.5-flash-lite`).
 
 ## 1. Features
 
@@ -89,7 +89,7 @@ cp .env.example .env.local
 | Variable | Where | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | backend | Enables live Gemini questions/evaluation/embeddings. Empty = Mock AI mode. |
-| `GEMINI_MODEL`, `GEMINI_EMBED_MODEL` | backend | Model names (defaults `gemini-2.5-flash`, `gemini-embedding-001`). |
+| `GEMINI_MODEL`, `GEMINI_EMBED_MODEL` | backend | Model names (defaults `gemini-3.5-flash-lite`, `gemini-embedding-001`). |
 | `DATABASE_URL` | backend | `sqlite:///./interviewminds.db` (default) or a PostgreSQL URL. |
 | `VECTOR_STORE` | backend | `sql` (default) or `pgvector`. |
 | `AUTH_SECRET` | backend | HMAC key for bearer tokens. **Set a strong value in production.** |
@@ -172,7 +172,7 @@ Live deployment (both on Vercel):
 
 Two Vercel projects from one repo: `frontend/` (Next.js) and `backend/` (FastAPI, zero-config `app/main.py`, with `backend/vercel.json`). The API uses a Neon Postgres database added through the Vercel Marketplace (it injects `DATABASE_URL`), `VECTOR_STORE=sql`, and processes uploads inside the request (serverless functions are frozen after responding). Set on the API project: `AUTH_SECRET`, `FRONTEND_URL` (the app URL, for CORS), optional `GEMINI_API_KEY`. Set on the frontend project: `NEXT_PUBLIC_API_URL`. Deploy with `vercel deploy --prod` in each directory (or connect the repo). A `backend/Dockerfile` and `docker-compose.yml` (pgvector) are provided for other hosts.
 
-Verified on the live deployment with a headless browser: demo bootstrap, sample report, retrieval test and a complete text interview through to the report, on Postgres, in Mock AI mode. Not verified live: voice with a real microphone, Gemini, pgvector.
+Verified on the live deployment: sign-in wall, demo bootstrap, sample report, retrieval test, and complete interviews (in a headless browser in Mock AI mode, and via the API with live Gemini) on Postgres. Not verified live: voice with a real microphone, pgvector.
 
 ## 16. Demo instructions
 
@@ -182,7 +182,7 @@ Verified on the live deployment with a headless browser: demo bootstrap, sample 
 
 ## 17. Known limitations
 
-* **Gemini paths unverified:** live question generation, evaluation, follow-ups, narrative and embeddings are implemented against the public REST API but were never run with a real key. Treat prompts and model names as untested.
+* **Gemini:** verified with `gemini-3.5-flash-lite` only. Larger "flash" models took 30 s+ per call and often returned 503 during testing, so they are not the default; the provider retries once on 429/5xx and the engine falls back to the labelled mock path if a call fails. Model availability changes (`gemini-2.5-flash` is already retired), so set `GEMINI_MODEL` accordingly. Output quality has had only light manual review.
 * **pgvector store unverified:** `PgVectorStore` was written but not run (Docker daemon unavailable); the default SQL store is what the tests exercise. PostgreSQL (Neon) is exercised by the live deployment smoke test but not by the pytest suite.
 * Mock-mode quality is limited: the curated bank has 98 items (65 conceptual, 20 MCQ-style, the rest scenario/coding/system-design/behavioral); offline follow-ups are templates; keyword-based scoring can mis-score unusual phrasings; the local hash embedder is lexical, not semantic.
 * Voice depends on browser speech APIs; echo from speakers can trigger barge-in (use headphones or turn interruption off); endpointing thresholds may need tuning for noisy rooms. Voice was verified only at the unit level (state machine) and for UI rendering, not with a real microphone.

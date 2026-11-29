@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from typing import Protocol, TypeVar
 
 import httpx
@@ -49,7 +50,7 @@ class NullProvider:
 class GeminiProvider:
     is_live = True
 
-    def __init__(self, api_key: str, model: str, timeout: float = 45.0):
+    def __init__(self, api_key: str, model: str, timeout: float = 25.0):
         self.api_key, self.model, self.timeout = api_key, model, timeout
         self.name = f"gemini:{model}"
 
@@ -60,14 +61,26 @@ class GeminiProvider:
             "contents": [{"role": "user", "parts": [{"text": user}]}],
             "generationConfig": {"temperature": temperature, "responseMimeType": "application/json"},
         }
-        try:
-            r = httpx.post(url, json=body, headers={"x-goog-api-key": self.api_key}, timeout=self.timeout)
-            r.raise_for_status()
-            data = r.json()
-            return data["candidates"][0]["content"]["parts"][0]["text"]
-        except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
-            # Never include the request (it carries the API key header) in logs/errors.
-            raise AIUnavailable(f"Gemini request failed: {type(e).__name__}") from e
+        last = "unknown"
+        for attempt in range(2):  # one retry for transient overload (503) / rate limit (429) / timeout
+            try:
+                r = httpx.post(url, json=body, headers={"x-goog-api-key": self.api_key}, timeout=self.timeout)
+                if r.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                    last = f"HTTP {r.status_code}"
+                    time.sleep(1.5)
+                    continue
+                r.raise_for_status()
+                parts = r.json()["candidates"][0]["content"]["parts"]
+                # newer models may emit "thought" parts; keep only the answer text
+                return "".join(p.get("text", "") for p in parts if not p.get("thought"))
+            except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
+                # Never include the request (it carries the API key header) in logs/errors.
+                last = type(e).__name__ + (f" {e.response.status_code}" if isinstance(e, httpx.HTTPStatusError) else "")
+                if attempt == 0 and isinstance(e, httpx.TimeoutException):
+                    continue
+                break
+        log.warning("Gemini request failed (%s) model=%s", last, self.model)
+        raise AIUnavailable(f"Gemini request failed: {last}")
 
     def generate_json(self, system: str, user: str, schema: type[T], temperature: float = 0.4) -> T:
         shape = json.dumps(schema.model_json_schema(), separators=(",", ":"))

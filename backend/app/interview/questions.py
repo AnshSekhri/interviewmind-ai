@@ -136,8 +136,12 @@ def llm_general_question(provider: AIProvider, cfg: InterviewConfig, topic: str,
                            expected_concepts=out.expected_concepts, rubric=_rubric(specs), ideal_answer=out.ideal_answer,
                            options=out.options, correct_option_ids=out.correct_option_ids, explanation=out.explanation,
                            deepen_prompt=out.deepen_prompt)
-    if qtype in ("mcq", "multi_mcq", "assertion_reason") and (len(out.options) < 2 or not out.correct_option_ids):
-        raise AIUnavailable("LLM MCQ missing options")
+    if qtype in ("mcq", "multi_mcq", "assertion_reason"):
+        ids = {o.id for o in out.options}
+        if len(out.options) < 2 or not out.correct_option_ids or not set(out.correct_option_ids) <= ids:
+            raise AIUnavailable("LLM MCQ missing or invalid options")
+    else:  # models sometimes attach options to open questions; an open question must never render as multiple choice
+        gq.options, gq.correct_option_ids, gq.explanation = [], [], ""
     return Draft(gq, specs, [], "gemini")
 
 
@@ -289,6 +293,11 @@ def kb_question(db: Session, provider: AIProvider, user_id: str, collection_ids:
             used = [chunks[n - 1] for n in dict.fromkeys(nums)]
             specs = [{"name": c, "keywords": "", "threshold": 0.4} for c in out.expected_concepts]
             qt = out.question_type if out.question_type in ("conceptual", "mcq", "multi_mcq", "scenario", "documentation") else "conceptual"
+            if qt in ("mcq", "multi_mcq"):
+                if len(out.options) < 2 or not out.correct_option_ids or not set(out.correct_option_ids) <= {o.id for o in out.options}:
+                    raise AIUnavailable("LLM KB MCQ missing or invalid options")
+            else:
+                out.options, out.correct_option_ids, out.explanation = [], [], ""
             gq = GeneratedQuestion(text=out.text, topic=out.topic or used[0].section or "Documentation", difficulty=level,
                                    question_type=qt, expected_concepts=out.expected_concepts, rubric=_rubric(specs),  # type: ignore[arg-type]
                                    ideal_answer=out.ideal_answer, options=out.options, correct_option_ids=out.correct_option_ids,
