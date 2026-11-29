@@ -1,0 +1,19 @@
+# Local stack with PostgreSQL + pgvector. (Authored but not executed in the development environment: Docker was unavailable.)
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: interviewminds }
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/interviewminds
+      VECTOR_STORE: pgvector
+      AUTH_SECRET: ${AUTH_SECRET:-dev-only-change-me}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      FRONTEND_URL: http://localhost:3000
+    ports: ["8000:8000"]
+    depends_on: [db]
+volumes:
+  pgdata:
