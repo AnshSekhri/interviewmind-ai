@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     chunk_overlap: int = 120
     similarity_threshold: float = 0.12
     token_ttl_days: int = 30
+    max_interviews_per_day: int = 15  # per user; protects the Gemini quota
+    signups_open: bool = True  # SIGNUPS_OPEN=false freezes new registrations
     sync_ingest: bool = False  # process uploads inside the request (serverless: no background work after response)
     force_mock_ai: bool = False  # force deterministic mock mode (tests / offline demo)
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import func, select
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..ai.provider import get_provider
 from ..auth import current_user
+from ..config import get_settings
 from ..db import Collection, InterviewSession, User, get_db
 from ..errors import AppError
 from ..interview import timer
@@ -33,6 +35,11 @@ def _orch(db: Session) -> Orchestrator:
 
 @router.post("/interviews", status_code=201)
 def create_interview(cfg: InterviewConfig, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+    made = db.scalar(select(func.count()).select_from(InterviewSession).where(
+        InterviewSession.user_id == user.id, InterviewSession.created_at >= since, InterviewSession.is_sample.is_(False))) or 0
+    if made >= get_settings().max_interviews_per_day:
+        raise AppError(429, "daily_limit", f"Daily limit of {get_settings().max_interviews_per_day} interviews reached. Try again tomorrow.")
     s = _orch(db).create(user, cfg)
     return session_view(db, s)
 

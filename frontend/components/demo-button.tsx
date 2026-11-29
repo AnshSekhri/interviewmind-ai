@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui";
-import { post } from "@/lib/api";
+import { hasToken, post } from "@/lib/api";
 import { useToast } from "@/components/toast";
 
 /** Creates a guest account (no signup) and bootstraps the sample collection, question bank and sample report. */
@@ -19,6 +19,7 @@ export function DemoButton({ size = "lg", variant = "primary", label = "Try the 
       className={className}
       loading={busy}
       onClick={async () => {
+        if (!hasToken()) return router.push("/signup?next=/dashboard");
         setBusy(true);
         try {
           await post("/api/demo/bootstrap");

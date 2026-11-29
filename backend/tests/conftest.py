@@ -25,9 +25,12 @@ def client(tmp_path, monkeypatch):
     config.get_settings.cache_clear()
 
 
+_n = iter(range(10_000))
+
+
 def _guest(client):
-    r = client.post("/api/auth/guest")
-    assert r.status_code == 201
+    r = client.post("/api/auth/signup", json={"email": f"user{next(_n)}@example.com", "password": "correct horse battery"})
+    assert r.status_code == 201, r.text
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
 

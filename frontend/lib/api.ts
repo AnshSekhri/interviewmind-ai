@@ -15,23 +15,37 @@ function getToken(): string | null {
   return typeof window === "undefined" ? null : window.localStorage.getItem(TOKEN_KEY);
 }
 
-let tokenPromise: Promise<string> | null = null;
+export function hasToken(): boolean {
+  return !!getToken();
+}
 
-/** Guests get an anonymous account on first use; the signed token is kept in localStorage. */
+export function setSession(token: string) {
+  window.localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function signOut() {
+  window.localStorage.removeItem(TOKEN_KEY);
+  window.localStorage.removeItem("im_active");
+}
+
+/** Throws unless signed in; callers redirect to /login. */
 export async function ensureToken(): Promise<string> {
-  const existing = getToken();
-  if (existing) return existing;
-  tokenPromise ??= fetch(`${BASE}/api/auth/guest`, { method: "POST" })
-    .then(async (r) => {
-      if (!r.ok) throw new ApiError(r.status, "auth_failed", "Could not start a session with the server.");
-      const j = (await r.json()) as { token: string };
-      window.localStorage.setItem(TOKEN_KEY, j.token);
-      return j.token;
-    })
-    .finally(() => {
-      tokenPromise = null;
-    });
-  return tokenPromise;
+  const t = getToken();
+  if (!t) throw new ApiError(401, "unauthorized", "Please sign in to continue.");
+  return t;
+}
+
+export async function authRequest(path: "login" | "signup", body: { email: string; password: string; name?: string }) {
+  let r: Response;
+  try {
+    r = await fetch(`${BASE}/api/auth/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw new ApiError(0, "network", "Cannot reach the server. Please try again in a moment.");
+  }
+  if (!r.ok) throw await parseError(r);
+  const j = (await r.json()) as { token: string; user: { email: string; name: string } };
+  setSession(j.token);
+  return j.user;
 }
 
 async function parseError(r: Response): Promise<ApiError> {
@@ -58,9 +72,11 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown;
   } catch {
     throw new ApiError(0, "network", "Cannot reach the API server. Is the backend running?");
   }
-  if (r.status === 401 && !init.retried) {
-    window.localStorage.removeItem(TOKEN_KEY); // token expired or secret rotated: start a fresh guest session
-    return api<T>(path, { ...init, retried: true });
+  if (r.status === 401) {
+    signOut(); // expired or invalid token: back to the sign-in page
+    if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login") && !window.location.pathname.startsWith("/signup")) {
+      window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+    }
   }
   if (!r.ok) throw await parseError(r);
   if (r.status === 204) return undefined as T;

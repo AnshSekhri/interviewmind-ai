@@ -41,7 +41,7 @@ export default function Landing() {
             ))}
           </nav>
           <div className="flex items-center gap-2">
-            <Link href="/dashboard" className="hidden rounded-lg px-3 py-2 text-[13.5px] font-medium text-white/70 hover:text-white sm:block">Dashboard</Link>
+            <Link href="/login" className="rounded-lg px-3 py-2 text-[13.5px] font-medium text-white/70 hover:text-white">Sign in</Link>
             <DemoButton size="md" variant="secondary" label="Try the demo" className="glass border-white/20 bg-transparent text-white hover:bg-white/15" />
           </div>
         </header>
@@ -63,7 +63,7 @@ export default function Landing() {
                 <VoiceStartButton />
                 <Link href="/interview/new" className="glass inline-flex h-11 items-center rounded-lg px-6 text-[15px] font-medium text-white transition-colors hover:bg-white/15">Customize an interview</Link>
               </div>
-              <p className="mt-4 max-w-lg text-[13px] text-indigo-200/60">No account or API key needed. Voice uses your browser’s speech recognition (Chrome / Edge / Safari). Without a Gemini key the app runs in clearly-labeled Mock AI mode.</p>
+              <p className="mt-4 max-w-lg text-[13px] text-indigo-200/60">Free account required (email + password). Voice uses your browser’s speech recognition (Chrome / Edge / Safari). Without a Gemini key the app runs in clearly-labeled Mock AI mode.</p>
             </Reveal>
           </div>
 

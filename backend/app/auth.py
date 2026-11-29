@@ -1,7 +1,7 @@
 """Stateless signed-token authentication.
 
-MVP model: anonymous "guest" accounts. POST /api/auth/guest creates a user and returns
-an HMAC-signed bearer token. Every data route resolves the user from that token and
+Email + password accounts (scrypt-hashed). POST /api/auth/signup and /api/auth/login return an
+HMAC-signed bearer token. Every data route resolves the user from that token and
 scopes queries by user_id, so users can only see their own data. The `users.email`
 column is reserved for a future email/OAuth provider.
 """
@@ -53,9 +53,27 @@ def verify_token(token: str) -> str | None:
         return None
 
 
+def hash_password(password: str) -> str:
+    """scrypt (memory-hard, stdlib). Format: scrypt$N$r$p$salt$hash."""
+    import os
+    salt = os.urandom(16)
+    n, r, p = 2**14, 8, 1
+    h = hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=32)
+    return f"scrypt${n}${r}${p}${_b64(salt)}${_b64(h)}"
+
+
+def verify_password(password: str, stored: str | None) -> bool:
+    try:
+        _, n, r, p, salt, h = (stored or "").split("$")
+        calc = hashlib.scrypt(password.encode(), salt=_unb64(salt), n=int(n), r=int(r), p=int(p), dklen=32)
+        return hmac.compare_digest(calc, _unb64(h))
+    except Exception:  # malformed hash or no password set
+        return False
+
+
 def current_user(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> User:
     if not authorization or not authorization.lower().startswith("bearer "):
-        raise AppError(401, "unauthorized", "Missing bearer token. Call POST /api/auth/guest first.")
+        raise AppError(401, "unauthorized", "Sign in to continue.")
     uid = verify_token(authorization[7:].strip())
     user = db.get(User, uid) if uid else None
     if not user:

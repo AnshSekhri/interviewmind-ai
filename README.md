@@ -15,7 +15,7 @@ An adaptive, knowledge-grounded mock technical interview platform. A candidate c
 - **Evaluation**: 7-dimension rubric (0-5), missing/supported concepts, citations to source sections, no reward for verbosity.
 - **Reports**: overall + skills + per-topic + per-question feedback, ideal answers, study links, improvement plan; export to **PDF, Markdown, JSON**.
 - **Demo mode**: one click creates a guest account, a sample collection (3 documents), a sample question bank and a completed sample report. No account or API key required.
-- **Security**: signed per-user tokens and strict ownership checks, upload validation, SSRF-guarded URL fetch, prompt-injection handling for documents, rate limiting, consistent error shape.
+- **Security**: email + password accounts (scrypt-hashed, login throttling, sign-in required for everything except /api/health), signed per-user tokens, a per-user daily interview cap, and strict ownership checks, upload validation, SSRF-guarded URL fetch, prompt-injection handling for documents, rate limiting, consistent error shape.
 
 ## 2. Architecture
 
@@ -176,7 +176,7 @@ Verified on the live deployment with a headless browser: demo bootstrap, sample 
 
 ## 16. Demo instructions
 
-1. Start both servers, open http://localhost:3000, click **Try the demo**.
+1. Start both servers, open http://localhost:3000, click **Try the demo**, and create a free account (sign-in is required).
 2. The dashboard shows a sample completed interview (open its report), the sample knowledge collection (Knowledge base → retrieval test / generate questions) and generated questions (Question bank).
 3. Start a **Quick interview** (text or voice) to run a live session end to end, then open the report and export it.
 
@@ -186,9 +186,9 @@ Verified on the live deployment with a headless browser: demo bootstrap, sample 
 * **pgvector store unverified:** `PgVectorStore` was written but not run (Docker daemon unavailable); the default SQL store is what the tests exercise. PostgreSQL (Neon) is exercised by the live deployment smoke test but not by the pytest suite.
 * Mock-mode quality is limited: the curated bank has 98 items (65 conceptual, 20 MCQ-style, the rest scenario/coding/system-design/behavioral); offline follow-ups are templates; keyword-based scoring can mis-score unusual phrasings; the local hash embedder is lexical, not semantic.
 * Voice depends on browser speech APIs; echo from speakers can trigger barge-in (use headphones or turn interruption off); endpointing thresholds may need tuning for noisy rooms. Voice was verified only at the unit level (state machine) and for UI rendering, not with a real microphone.
-* Auth is anonymous guest tokens (no email/password/OAuth yet); rate limiting is in-memory per process; no database migrations; background document processing runs in-process; very large documents are processed synchronously per request thread.
+* Auth is email + password with no email verification or password reset yet, and the login throttle is in-memory (per serverless instance, so best-effort); rate limiting is in-memory per process; no database migrations; background document processing runs in-process; very large documents are processed synchronously per request thread.
 * Not a hiring assessment: scores are practice feedback.
 
 ## 18. Future improvements
 
-Email/OAuth login; Alembic migrations; durable job queue for ingestion; Gemini function-calling for agentic retrieval; reranker model; streaming audio (e.g. a realtime speech API) and server-side VAD; code-execution sandbox for coding questions; richer analytics across sessions; interview templates and sharing.
+Email verification, password reset and OAuth; Alembic migrations; durable job queue for ingestion; Gemini function-calling for agentic retrieval; reranker model; streaming audio (e.g. a realtime speech API) and server-side VAD; code-execution sandbox for coding questions; richer analytics across sessions; interview templates and sharing.
