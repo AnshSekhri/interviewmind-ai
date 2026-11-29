@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -100,7 +102,12 @@ async def upload(background: BackgroundTasks, collection_id: str = Form(...), fi
     ext = validate_upload(file.filename or "", data, max_bytes)
     safe_name = (file.filename or "upload").replace("\\", "/").rsplit("/", 1)[-1]
     doc = create_document_row(db, c, safe_name, ext, len(data))
-    background.add_task(_process_task, doc.id, data, ext, chunk_size, chunk_overlap)
+    s = get_settings()
+    if s.sync_ingest or os.environ.get("VERCEL"):  # serverless: finish before the function is frozen
+        _process_task(doc.id, data, ext, chunk_size, chunk_overlap)
+        db.refresh(doc)
+    else:
+        background.add_task(_process_task, doc.id, data, ext, chunk_size, chunk_overlap)
     return doc_dict(doc)
 
 

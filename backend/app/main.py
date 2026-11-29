@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
@@ -64,3 +65,6 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+
+if os.environ.get("VERCEL"):  # serverless cold start: lifespan may not run, so create tables eagerly
+    init_db()

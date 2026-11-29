@@ -165,11 +165,14 @@ Backend tests cover parsing (md/txt/csv/docx/pdf), validation, chunking, metadat
 
 ## 15. Deployment
 
-* **Frontend (Vercel):** import the `frontend` directory, set `NEXT_PUBLIC_API_URL` to the API's public URL.
-* **Backend (Render / Fly / Railway / any Docker host):** `backend/Dockerfile` and `render.yaml` are provided. Set `AUTH_SECRET`, `FRONTEND_URL` (your Vercel URL, for CORS), optionally `GEMINI_API_KEY` and a PostgreSQL `DATABASE_URL`. Health check: `GET /api/health`.
-* Without a persistent `DATABASE_URL`, SQLite data is lost when the container restarts.
+Live deployment (both on Vercel):
 
-**Status:** no deployment has been performed or verified; deployment credentials were not available. The above are prepared instructions only.
+* **App:** https://interviewmind-ai-sage.vercel.app
+* **API:** https://interviewmind-api.vercel.app (`/api/health`, `/docs`)
+
+Two Vercel projects from one repo: `frontend/` (Next.js) and `backend/` (FastAPI, zero-config `app/main.py`, with `backend/vercel.json`). The API uses a Neon Postgres database added through the Vercel Marketplace (it injects `DATABASE_URL`), `VECTOR_STORE=sql`, and processes uploads inside the request (serverless functions are frozen after responding). Set on the API project: `AUTH_SECRET`, `FRONTEND_URL` (the app URL, for CORS), optional `GEMINI_API_KEY`. Set on the frontend project: `NEXT_PUBLIC_API_URL`. Deploy with `vercel deploy --prod` in each directory (or connect the repo). A `backend/Dockerfile` and `docker-compose.yml` (pgvector) are provided for other hosts.
+
+Verified on the live deployment with a headless browser: demo bootstrap, sample report, retrieval test and a complete text interview through to the report, on Postgres, in Mock AI mode. Not verified live: voice with a real microphone, Gemini, pgvector.
 
 ## 16. Demo instructions
 
@@ -180,7 +183,7 @@ Backend tests cover parsing (md/txt/csv/docx/pdf), validation, chunking, metadat
 ## 17. Known limitations
 
 * **Gemini paths unverified:** live question generation, evaluation, follow-ups, narrative and embeddings are implemented against the public REST API but were never run with a real key. Treat prompts and model names as untested.
-* **pgvector store unverified:** `PgVectorStore` was written but not run (Docker daemon unavailable); the default SQL store is what the tests exercise. PostgreSQL itself is also untested here.
+* **pgvector store unverified:** `PgVectorStore` was written but not run (Docker daemon unavailable); the default SQL store is what the tests exercise. PostgreSQL (Neon) is exercised by the live deployment smoke test but not by the pytest suite.
 * Mock-mode quality is limited: the curated bank has 98 items (65 conceptual, 20 MCQ-style, the rest scenario/coding/system-design/behavioral); offline follow-ups are templates; keyword-based scoring can mis-score unusual phrasings; the local hash embedder is lexical, not semantic.
 * Voice depends on browser speech APIs; echo from speakers can trigger barge-in (use headphones or turn interruption off); endpointing thresholds may need tuning for noisy rooms. Voice was verified only at the unit level (state machine) and for UI rendering, not with a real microphone.
 * Auth is anonymous guest tokens (no email/password/OAuth yet); rate limiting is in-memory per process; no database migrations; background document processing runs in-process; very large documents are processed synchronously per request thread.
